@@ -1,0 +1,17 @@
+{
+  "error": {
+    "code": 1,
+    "domain": "com.apple.dt.CoreDeviceError",
+    "userInfo": {
+      "NSLocalizedDescription": {
+        "string": "The operation failed since Developer Mode is turned off on the device."
+      }
+    }
+  },
+  "info": {
+    "commandType": "devicectl.device.info",
+    "jsonVersion": 5,
+    "outcome": "failed",
+    "version": "651.13.5"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "info": {
+    "commandType": "devicectl.list.preferredDDI",
+    "jsonVersion": 5,
+    "outcome": "success",
+    "version": "651.13.5"
+  },
+  "result": {
+    "hostCoreDeviceVersion": "651.13.5",
+    "platforms": {
+      "iOS": [
+        {
+          "ddiMetadata": {
+            "buildUpdate": "27A9275",
+            "contentIsCompatible": true,
+            "isUsable": true,
+            "platform": "iOS",
+            "variant": "external"
+          },
+          "hostDDI": "file:///Library/Developer/DeveloperDiskImages/iOS_DDI/"
+        }
+      ]
+    }
+  }
+}

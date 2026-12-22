@@ -1,0 +1,34 @@
+{
+  "info": {
+    "commandType": "devicectl.list.devices",
+    "jsonVersion": 5,
+    "outcome": "success",
+    "version": "651.13.5"
+  },
+  "result": {
+    "devices": [
+      {
+        "identifier": "AAAAAAAA-0000-0000-0000-00000000000A",
+        "connectionProperties": {
+          "pairingState": "paired",
+          "transportType": "wired",
+          "tunnelState": "disconnected",
+          "lastConnectionDate": "2026-01-01T00:00:00.000Z"
+        },
+        "deviceProperties": {
+          "name": "Test iPhone A",
+          "developerModeStatus": "enabled",
+          "osVersionNumber": "26.0"
+        },
+        "hardwareProperties": {
+          "deviceType": "iPhone",
+          "platform": "iOS",
+          "marketingName": "iPhone 17 Pro",
+          "udid": "00008150-000000000000001A",
+          "ecid": 1234567890,
+          "serialNumber": "TESTSERIALA"
+        }
+      }
+    ]
+  }
+}

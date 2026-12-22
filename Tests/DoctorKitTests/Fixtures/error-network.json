@@ -1,0 +1,17 @@
+{
+  "error": {
+    "code": 60,
+    "domain": "Network.NWError",
+    "userInfo": {
+      "NSLocalizedDescription": {
+        "string": "Operation timed out"
+      }
+    }
+  },
+  "info": {
+    "commandType": "devicectl.device.info",
+    "jsonVersion": 5,
+    "outcome": "failed",
+    "version": "651.13.5"
+  }
+}

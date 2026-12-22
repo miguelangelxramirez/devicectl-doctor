@@ -1,0 +1,48 @@
+{
+  "info": {
+    "commandType": "devicectl.list.devices",
+    "jsonVersion": 5,
+    "outcome": "success",
+    "version": "651.13.5"
+  },
+  "result": {
+    "devices": [
+      {
+        "identifier": "AAAAAAAA-0000-0000-0000-00000000000A",
+        "properties": {
+          "connection": {
+            "authenticationType": "manualPairing",
+            "lastConnectionDate": 800000065,
+            "pairingState": "paired",
+            "state": "connected",
+            "transportType": "localNetwork"
+          },
+          "hardware": {
+            "deviceType": "iPhone",
+            "ecid": 1234567890,
+            "marketingName": "iPhone 17 Pro",
+            "platform": "iOS",
+            "productType": "iPhone18,1",
+            "reality": "simulated",
+            "serialNumber": "TESTSERIALA",
+            "udid": "BBBBBBBB-0000-0000-0000-000000000001"
+          },
+          "software": {
+            "osVersionNumber": {
+              "stringValue": "27.3"
+            }
+          },
+          "state": {
+            "name": "Test Simulator",
+            "preparednessState": 0,
+            "developerModeStatus": {
+              "enabled": {
+                "mode": 1
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

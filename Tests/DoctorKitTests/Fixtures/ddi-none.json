@@ -1,0 +1,11 @@
+{
+  "info": {
+    "commandType": "devicectl.device.info.ddiServices",
+    "jsonVersion": 5,
+    "outcome": "success",
+    "version": "651.13.5"
+  },
+  "result": {
+    "deviceIdentifier": "AAAAAAAA-0000-0000-0000-00000000000A"
+  }
+}

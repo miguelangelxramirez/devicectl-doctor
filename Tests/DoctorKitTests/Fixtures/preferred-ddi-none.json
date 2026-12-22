@@ -1,0 +1,14 @@
+{
+  "info": {
+    "commandType": "devicectl.list.preferredDDI",
+    "jsonVersion": 5,
+    "outcome": "success",
+    "version": "651.13.5"
+  },
+  "result": {
+    "hostCoreDeviceVersion": "651.13.5",
+    "platforms": {
+      "iOS": []
+    }
+  }
+}

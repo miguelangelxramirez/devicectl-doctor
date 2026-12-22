@@ -1,0 +1,17 @@
+{
+  "error": {
+    "code": 1,
+    "domain": "com.apple.dt.CoreDeviceError",
+    "userInfo": {
+      "NSLocalizedDescription": {
+        "string": "The operation failed since the device is locked."
+      }
+    }
+  },
+  "info": {
+    "commandType": "devicectl.device.info",
+    "jsonVersion": 5,
+    "outcome": "failed",
+    "version": "651.13.5"
+  }
+}
