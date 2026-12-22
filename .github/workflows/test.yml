@@ -1,0 +1,26 @@
+name: Test
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+  homebrew:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - run: brew install miguelangelxramirez/tap/devicectl-doctor
+      - run: brew test miguelangelxramirez/tap/devicectl-doctor
+      - run: brew audit --strict --online miguelangelxramirez/tap/devicectl-doctor
+      - name: Run it with no iPhone connected (1 or 2 are correct answers)
+        run: |
+          code=0; devicectl-doctor --redact || code=$?
+          echo "exit $code"; [ "$code" = 1 ] || [ "$code" = 2 ]
