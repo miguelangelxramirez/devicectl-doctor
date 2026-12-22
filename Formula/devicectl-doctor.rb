@@ -1,8 +1,8 @@
 class DevicectlDoctor < Formula
   desc "Says why an iPhone does not connect to Xcode or devicectl"
   homepage "https://github.com/miguelangelxramirez/devicectl-doctor"
-  url "REPLACE_WITH_TARBALL_URL"
-  sha256 "REPLACE_WITH_SHA256"
+  url "https://github.com/miguelangelxramirez/devicectl-doctor/archive/refs/tags/v0.1.0.tar.gz"
+  sha256 "e0f68613cd1b71b19a781bf6cfcfa4bb7b066dc1e2c88eedd7f30003bf465545"
   license "MIT"
 
   depends_on xcode: ["15.0", :build]
