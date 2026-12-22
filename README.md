@@ -19,10 +19,10 @@ Took 0.3 s.
 
 ## Install
 
-Needs macOS 13 and Swift 5.9 or later (Xcode 15 or its Command Line Tools).
+Needs macOS 13 or later and Xcode 15 or later, selected with `xcode-select`.
 
 ```
-brew install OWNER/tap/devicectl-doctor
+brew install miguelangelxramirez/tap/devicectl-doctor
 ```
 
 Or from a checkout: `swift build -c release`, then run `.build/release/devicectl-doctor`.
@@ -41,11 +41,11 @@ In this order; the first one that fails is reported as the most likely cause.
 8. iOS version against Xcode's SDK
 9. Developer disk image, on the iPhone and on the Mac
 
-With several devices it diagnoses one: the one on the cable, then an iPhone that is reachable, then the last one connected. Use `--device` to choose.
+With several devices it diagnoses one: the one on the cable first, then iPhones before iPads, then the one that is reachable, then the last one connected. Use `--device` to choose.
 
 ## Options and exit codes
 
-`--device <name>`, `--json`, `--redact`, `--verbose`, `--timeout <seconds>` (per `devicectl` call, 10 by default).
+`--device <name>`, `--json`, `--redact`, `--verbose`, `--timeout <seconds>` (per `devicectl` call, 5 to 120, 10 by default).
 
 | Code | Meaning |
 | --- | --- |
@@ -61,8 +61,8 @@ Posting in a forum? Use `--json` or `--redact`: neither includes device names, U
 - It changes nothing: no pairing, no mounting, no settings, no `sudo`. It sends nothing over the internet. `devicectl` itself does talk to your iPhone, by cable or local network.
 - It does not look at signing, provisioning or your app. If every check passes and the install still fails, see [Failed to install the app on the device](https://getquare.com/guides/devices/failed-to-install-app-on-device/?utm_source=devicectl-doctor).
 - It cannot tell a charge-only cable from a missing one, or see VPN and firewall problems.
-- Comparing iOS and Xcode versions only produces a warning: Apple's support table has the final word.
+- An iOS version newer than Xcode's SDK only produces a warning: Apple's support table has the final word. iOS 16 or earlier is a problem, because `devicectl` needs iOS 17.
 - When something cannot be known, it says so.
-- Tested live with Xcode 27.1 and an iPhone on iOS 27.3 over Wi-Fi. Unpaired, Developer Mode off, USB and disk image failures are tested with fixtures only, so [reports with `--json` output](../../issues) are welcome.
+- Tested live with Xcode 27.1 and an iPhone on iOS 27.3 over Wi-Fi. Unpaired, Developer Mode off, USB and disk image failures are tested with fixtures only, so [reports with `--json` output](https://github.com/miguelangelxramirez/devicectl-doctor/issues) are welcome.
 
 Built for [QUARE](https://getquare.com/?utm_source=devicectl-doctor). MIT license.

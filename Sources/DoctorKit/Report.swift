@@ -99,13 +99,13 @@ public struct Report {
         var lines: [String] = []
         if let device {
             var facts = [device.model ?? device.kind]
-            if let version = device.osVersion { facts.append("iOS \(version)") }
+            if let version = device.osVersion { facts.append("\(device.kind == "iPad" ? "iPadOS" : "iOS") \(version)") }
             if let transport = device.transport { facts.append(transport) }
             let name = redact ? nil : device.name.map(printable)
             lines += [(name.map { "\($0): " } ?? "") + facts.joined(separator: ", "), ""]
         }
         switch verdict {
-        case .ready: lines.append("No problem found: devicectl can use this device.")
+        case .ready: lines.append(primary.map { "No blocking problem found. Warning: \($0.title)" } ?? "No problem found: devicectl can use this device.")
         case .problem: lines.append("Most likely cause: \(primary!.title)")
         case .undetermined: lines.append("No problem found, but not everything could be checked.")
         }
@@ -141,7 +141,9 @@ public struct Report {
 
 /// An Xcode kept in a home folder would put the account name in something meant for a forum.
 private func withoutHome(_ text: String) -> String {
-    text.replacingOccurrences(of: "/Users/[^/\\s]+", with: "~", options: .regularExpression)
+    // macOS paths ignore case by default, and a home folder can live outside /Users.
+    text.replacingOccurrences(of: FileManager.default.homeDirectoryForCurrentUser.path, with: "~", options: .caseInsensitive)
+        .replacingOccurrences(of: "/Users/[^/\\s,)]+", with: "~", options: [.regularExpression, .caseInsensitive])
 }
 
 /// A device name is free text: keep control characters out of the terminal.

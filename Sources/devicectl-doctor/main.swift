@@ -7,7 +7,7 @@ Usage: devicectl-doctor [--device <name>] [--json | --verbose] [--redact] [--tim
 Says why an iPhone does not connect to Xcode or devicectl, and what to do next.
 It only reads: it never pairs, mounts, changes settings or asks for sudo.
 
-  --device <name>      Diagnose this device (name, UDID or any identifier devicectl accepts).
+  --device <name>      Diagnose this device (name, UDID, CoreDevice identifier, serial number or ECID).
   --json               Machine-readable report, without names or identifiers.
   --redact             Leave device names and your home folder out of the text report.
   --verbose            Show every check, also the ones that passed.
@@ -32,7 +32,7 @@ while let argument = arguments.popFirst() {
     case "--version": print(doctorVersion); exit(0)
     case "--help", "-h": print(usage); exit(0)
     case "--device":
-        guard let value = arguments.popFirst(), !value.isEmpty else { fail("--device needs a name") }
+        guard let value = arguments.popFirst(), !value.isEmpty, !value.hasPrefix("--") else { fail("--device needs a name") }
         device = value
     case "--timeout":
         guard let value = arguments.popFirst().flatMap({ Int($0) }), (5...120).contains(value) else { fail("--timeout needs a number from 5 to 120") }
@@ -41,6 +41,16 @@ while let argument = arguments.popFirst() {
     }
 }
 
+// Ctrl-C must not leave device identifiers in the temporary folder.
+let interruptions = [SIGINT, SIGTERM].map { number in
+    signal(number, SIG_IGN)
+    let source = DispatchSource.makeSignalSource(signal: number, queue: .global())
+    source.setEventHandler { cleanUp(); exit(128 + number) }
+    source.resume()
+    return source
+}
+
 let report = Doctor(timeout: timeout, device: device).diagnose()
+cleanUp()
 print(json ? report.json() : report.text(verbose: verbose, redact: redact))
 exit(report.exitCode)

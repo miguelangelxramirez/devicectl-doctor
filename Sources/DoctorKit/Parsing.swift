@@ -18,6 +18,8 @@ struct JSON {
 struct Device {
     var name: String?
     var udid: String?
+    /// CoreDevice's own identifier, for the rare entry without a UDID.
+    var identifier: String?
     /// Everything `--device` may match. Never printed.
     var aliases: [String]
     var kind: String
@@ -43,8 +45,9 @@ struct Device {
         self.kind = kind
         name = new["state"]["name"].string ?? oldDevice["name"].string
         udid = hardware["udid"].string
+        identifier = json["identifier"].string
         let ecid = hardware["ecid"].value.map { "\($0)" }
-        aliases = [name, udid, json["identifier"].string, hardware["serialNumber"].string, ecid].compactMap { $0 }
+        aliases = [name, udid, identifier, hardware["serialNumber"].string, ecid].compactMap { $0 }
         model = hardware["marketingName"].string ?? oldHardware["marketingName"].string
         osVersion = new["software"]["osVersionNumber"]["stringValue"].string ?? oldDevice["osVersionNumber"].string
         pairing = link["pairingState"].string ?? oldLink["pairingState"].string

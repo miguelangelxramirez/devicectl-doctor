@@ -87,26 +87,36 @@ public struct Doctor {
 
         let pairing = pairingCheck(device)
         report.checks.append(pairing)
-        report.checks.append(versionCheck(device, sdk: sdk))
-        guard pairing.status != .problem else { return report }
+        let version = versionCheck(device, sdk: sdk)
+        report.checks.append(version)
+        // devicectl cannot reach iOS 16 at all, so asking further would blame the connection.
+        guard pairing.status != .problem, version.status != .problem else { return report }
         guard device.reachable else {
             report.checks.append(unreachable(device, onCable: onCable))
             return report
         }
-        guard let udid = device.udid else {
+        guard let identifier = device.udid ?? device.identifier else {
             report.checks.append(Check(id: .connection, status: .unknown,
                                        detail: "devicectl lists the \(device.kind) without an identifier, so it cannot be asked anything."))
             return report
         }
 
         let answers = together([
-            { lockState(udid) },
+            { lockState(identifier) },
             // Without this flag devicectl would mount an image, and this tool must not change the device.
-            { devicectl(["device", "info", "ddiServices", "--no-auto-mount-ddis", "--device", udid]) },
+            { devicectl(["device", "info", "ddiServices", "--no-auto-mount-ddis", "--device", identifier]) },
         ])
-        report.checks += [connectionCheck(device, answers[0]), developerModeCheck(device, answers)]
-        if let lock = lockCheck(answers) { report.checks.append(lock) }
-        report.checks.append(imageCheck(device, onDevice: answers[1], onHost: hostImage))
+        let connection = connectionCheck(device, answers[0])
+        report.checks.append(connection)
+        // What devicectl remembers about a device that does not answer is not a current result.
+        guard connection.status != .problem else { return report }
+        let developerMode = developerModeCheck(device, answers)
+        report.checks.append(developerMode)
+        let lock = lockCheck(answers)
+        if let lock { report.checks.append(lock) }
+        // The refusal is already explained by one of the two checks above.
+        let explained = answers[1].refusal && (developerMode.status == .problem || lock?.status == .problem || lock?.status == .warning)
+        if !explained { report.checks.append(imageCheck(device, onDevice: answers[1], onHost: hostImage)) }
         return report
     }
 
@@ -141,13 +151,13 @@ public struct Doctor {
         func problem(_ detail: String, _ next: String, _ guide: String = Guide.devicectl) -> Check {
             Check(id: .devicectl, status: .problem, detail: detail, next: next, guide: guide)
         }
-        if list.mentions("unable to find utility") {
+        if !list.succeeded, list.mentions("unable to find utility") {
             return problem("The selected Xcode has no devicectl.", "Run xcrun -f devicectl; if it fails, reinstall Xcode or select another one with xcode-select.", Guide.tools)
         }
         if !list.succeeded, list.mentions("license") {
             return problem("The Xcode license has not been accepted, so Xcode's tools refuse to run.", "Open Xcode and accept it, or run: sudo xcodebuild -license accept")
         }
-        if list.end == .timedOut || list.mentions("timed out") {
+        if list.end == .timedOut || (!list.succeeded && list.mentions("timed out")) {
             return problem("devicectl did not list devices within \(timeout) s.", "Quit Xcode, run this again and, if it still hangs, restart the Mac.")
         }
         guard list.succeeded else {
@@ -158,7 +168,7 @@ public struct Doctor {
             return Check(id: .devicectl, status: .unknown, detail: "devicectl answered in a format this version does not understand.",
                          next: "Run xcrun devicectl list devices to read it yourself.", guide: Guide.devicectl)
         }
-        return Check(id: .devicectl, status: .ok, detail: "devicectl \(document["info"]["version"].string ?? "") answers.")
+        return Check(id: .devicectl, status: .ok, detail: "devicectl\(document["info"]["version"].string.map { " \($0)" } ?? "") answers.")
     }
 
     /// Picks the device to diagnose: `--device`, else one on the cable, else reachable, else the last one connected.
@@ -176,8 +186,10 @@ public struct Doctor {
             }
             return (Check(id: .device, status: .ok, detail: "devicectl lists the requested \(match.kind)."), match)
         }
-        // Only claim a plugged-in phone is unlisted when every listed device can be told apart from it.
+        // Only claim a plugged-in phone is unlisted when every listed device can be told apart from it,
+        // and when none of them is the one on the cable: the unlisted one may just be charging.
         let comparable = devices.allSatisfy { $0.udid != nil }
+            && !devices.contains { device in usb?.contains { $0.matches(device) } == true }
         if let stranger = usb?.first(where: { plugged in
             devices.isEmpty || (comparable && plugged.serial != nil && !devices.contains(where: plugged.matches))
         }) {
@@ -191,9 +203,9 @@ public struct Doctor {
         }
         guard let best = devices.max(by: { rank($0) < rank($1) }) else {
             guard usb != nil else {
-                return problem("devicectl lists no iPhone, and the USB devices could not be read.", "Unlock the iPhone, connect it with a data cable and tap Trust.")
+                return problem("devicectl lists no iPhone or iPad, and the USB devices could not be read.", "Unlock the iPhone, connect it with a data cable and tap Trust.")
             }
-            return problem("No iPhone: devicectl lists none and the Mac sees none on USB.",
+            return problem("No iPhone or iPad: devicectl lists none and the Mac sees none on USB.",
                            "Connect it with a cable that carries data, straight to the Mac, unlock it and tap Trust. If the Mac asks to allow the accessory, allow it.")
         }
         return (Check(id: .device, status: .ok, detail: "devicectl lists \(devices.count) physical device\(devices.count == 1 ? "" : "s")."), best)
@@ -261,11 +273,12 @@ public struct Doctor {
 
     /// Nil when the device did not answer: the connection check already says so.
     private func lockCheck(_ answers: [CommandResult]) -> Check? {
-        if answers.contains(where: { !$0.succeeded && $0.mentions(refusedLocked) }) {
+        let result = JSON(data: answers[0].json)["result"]
+        let saysLocked = answers[0].succeeded && result["passcodeRequired"].bool == true
+        if !saysLocked, answers.contains(where: { !$0.succeeded && $0.mentions(refusedLocked) }) {
             return Check(id: .lock, status: .problem, detail: "The device refused because it is locked.", next: "Unlock it and run this again.", guide: Guide.notShowing)
         }
         guard answers[0].succeeded else { return nil }
-        let result = JSON(data: answers[0].json)["result"]
         guard let locked = result["passcodeRequired"].bool else {
             return Check(id: .lock, status: .unknown, detail: "devicectl does not say whether the device is locked.", next: "Unlock it to be sure.", guide: Guide.notShowing)
         }
@@ -315,7 +328,7 @@ public struct Doctor {
             return Check(id: .developerDiskImage, status: .problem, detail: "This Mac has no usable iOS developer disk image, so Xcode has nothing to mount on the device.",
                          next: "Open Xcode, let it finish installing components, and check iOS in Settings > Components.", guide: Guide.notShowing)
         }
-        if onDevice.succeeded, document.value != nil {
+        if onDevice.succeeded, document.value != nil, document["ddiMetadata"].value == nil {
             return Check(id: .developerDiskImage, status: .warning, detail: "No developer disk image is mounted on the device right now.",
                          next: "Unlock it and run any app from Xcode, which mounts the image.", guide: Guide.notShowing)
         }

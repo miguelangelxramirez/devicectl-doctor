@@ -38,15 +38,40 @@ public struct Host {
     })
 }
 
+/// Children still running and the private folder their output goes to, so an interrupted run leaves neither behind.
+private enum Running {
+    static let lock = NSLock()
+    static var processes: [ObjectIdentifier: Process] = [:]
+    static var stopped = false
+    static let folder = FileManager.default.temporaryDirectory.appendingPathComponent("devicectl-doctor-" + UUID().uuidString)
+}
+
+/// Stops the children and deletes their output. For signal handling.
+public func cleanUp() {
+    Running.lock.withLock {
+        Running.stopped = true // no other thread may start a command or create a folder from here on
+        Running.processes.values.forEach { $0.terminate() }
+        try? FileManager.default.removeItem(at: Running.folder)
+    }
+}
+
 /// Output goes to files, not pipes: a grandchild that keeps a pipe open cannot hang us.
 private func runProcess(tool: String, arguments: [String], deadline: Double, wantsJSON: Bool) -> CommandResult {
     let files = FileManager.default
-    let folder = files.temporaryDirectory.appendingPathComponent("devicectl-doctor-" + UUID().uuidString)
+    let folder = Running.folder.appendingPathComponent(UUID().uuidString)
     let out = folder.appendingPathComponent("out"), err = folder.appendingPathComponent("err")
     let json = folder.appendingPathComponent("result.json")
-    defer { try? files.removeItem(at: folder) }
+    defer {
+        Running.lock.withLock {
+            try? files.removeItem(at: folder)
+            rmdir(Running.folder.path) // only succeeds once it is empty
+        }
+    }
     do {
-        try files.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try Running.lock.withLock {
+            if Running.stopped { throw CancellationError() }
+            try files.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        }
         try Data().write(to: out)
         try Data().write(to: err)
         let process = Process()
@@ -57,14 +82,22 @@ private func runProcess(tool: String, arguments: [String], deadline: Double, wan
         process.standardError = try FileHandle(forWritingTo: err)
         let finished = DispatchSemaphore(value: 0)
         process.terminationHandler = { _ in finished.signal() }
-        try process.run()
+        try Running.lock.withLock {
+            if Running.stopped { throw CancellationError() }
+            try process.run()
+            Running.processes[ObjectIdentifier(process)] = process
+        }
+        defer { Running.lock.withLock { Running.processes[ObjectIdentifier(process)] = nil } }
         var end: CommandResult.End
         if finished.wait(timeout: .now() + deadline) == .success {
             end = .exited(process.terminationStatus)
         } else {
             end = .timedOut
             process.terminate()
-            if finished.wait(timeout: .now() + 0.5) == .timedOut { kill(process.processIdentifier, SIGKILL) }
+            if finished.wait(timeout: .now() + 0.5) == .timedOut {
+                kill(process.processIdentifier, SIGKILL)
+                _ = finished.wait(timeout: .now() + 0.5)
+            }
         }
         return CommandResult(end: end, stdout: (try? Data(contentsOf: out)) ?? Data(),
                              stderr: (try? String(contentsOf: err, encoding: .utf8)) ?? "",

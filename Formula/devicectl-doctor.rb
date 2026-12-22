@@ -1,12 +1,12 @@
 class DevicectlDoctor < Formula
   desc "Says why an iPhone does not connect to Xcode or devicectl"
-  homepage "https://github.com/OWNER/devicectl-doctor"
+  homepage "https://github.com/miguelangelxramirez/devicectl-doctor"
   url "REPLACE_WITH_TARBALL_URL"
   sha256 "REPLACE_WITH_SHA256"
   license "MIT"
 
+  depends_on xcode: ["15.0", :build]
   depends_on macos: :ventura
-  uses_from_macos "swift" => :build
 
   def install
     system "swift", "build", "--disable-sandbox", "-c", "release"

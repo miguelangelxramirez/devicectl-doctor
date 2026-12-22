@@ -160,6 +160,9 @@ final class DoctorTests: XCTestCase {
     }
     func testVersions() {
         expect(diagnose { $0.list = "list-ios16" }, .iosVersion)
+        let old = diagnose { $0.list = "list-ios16"; $0.lock = [Self.fixture("error-generic", exit: 1)] }
+        expect(old, .iosVersion)
+        XCTAssertEqual(status(old, .connection), .skipped, "iOS 16 is the cause, not the connection")
         expect(diagnose { $0.sdk = "26.2" }, .iosVersion, .warning, exit: 0)
         expect(diagnose { $0.sdk = nil }, .iosVersion, .unknown, exit: 2)
         XCTAssertEqual(diagnose { $0.sdk = "27.0" }.exitCode, 0, "a newer minor version is not a mismatch")
@@ -169,6 +172,33 @@ final class DoctorTests: XCTestCase {
         expect(diagnose { $0.image = Self.fixture("ddi-none") }, .developerDiskImage, .warning, exit: 0)
         expect(diagnose { $0.image = Self.fixture("ddi-none"); $0.hostImage = "preferred-ddi-none" }, .developerDiskImage)
         expect(diagnose { $0.image = Self.fixture("error-generic", exit: 1) }, .developerDiskImage, .unknown, exit: 2)
+    }
+
+    func testRefusalsAreExplainedOnce() {
+        let locked = diagnose { $0.lock = [Self.fixture("lock-locked")]; $0.image = Self.fixture("error-locked", exit: 1) }
+        expect(locked, .lock, .warning, exit: 0)
+        XCTAssertEqual(status(locked, .developerDiskImage), .skipped)
+        let off = diagnose { $0.image = Self.fixture("error-developer-mode", exit: 1) }
+        expect(off, .developerMode)
+        XCTAssertEqual(status(off, .developerDiskImage), .skipped)
+        let silent = diagnose { $0.lock = [Self.fixture("error-network", exit: 1)]; $0.image = Self.fixture("error-network", exit: 1) }
+        expect(silent, .connection)
+        XCTAssertEqual(status(silent, .developerMode), .skipped, "a remembered value is not a current one")
+    }
+
+    func testDeviceNamedLikeAnError() {
+        let text = String(decoding: Self.data("list-connected.json"), as: UTF8.self)
+        let named = text.replacingOccurrences(of: #""name"\s*:\s*"[^"]*""#, with: #""name" : "timed out, unable to find utility""#, options: .regularExpression)
+        XCTAssertNotEqual(text, named)
+        XCTAssertEqual(status(diagnose { $0.listResult = CommandResult(end: .exited(0), json: Data(named.utf8)) }, .devicectl), .ok)
+    }
+
+    func testHomeFolderNeverLeaks() {
+        for folder in ["/Users/someone/Xcode.app", "/users/someone/Xcode.app", "/Users/someone"] {
+            let report = diagnose { $0.developerDir.stdout = Data((folder + "/Contents/Developer\n").utf8) }
+            XCTAssertFalse(report.json().contains("someone"), folder)
+            XCTAssertFalse(report.text(verbose: true, redact: true).contains("someone"), folder)
+        }
     }
 
     // MARK: Promises
